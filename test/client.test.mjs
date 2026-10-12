@@ -159,6 +159,10 @@ await test('proxy and vendor id variants resolve to the standard model', () => {
   assert.deepEqual(Object.keys(presetFor('grok-5').efforts), ['low', 'medium', 'high', 'xhigh'])
   assert.deepEqual(Object.keys(presetFor('glm-6').efforts), ['low', 'high', 'max'])
   assert.deepEqual(Object.keys(presetFor('gpt-oss-120b-free').efforts), ['low', 'medium', 'high'])
+  assert.deepEqual(Object.keys(presetFor('grok-4.1-fast-reasoning').efforts), ['low', 'high'])
+  assert.deepEqual(Object.keys(presetFor('grok-4.2-mini').efforts), ['low', 'high'])
+  assert.deepEqual(Object.keys(presetFor('grok-4-1-fast-reasoning').efforts), ['low', 'high'])
+  assert.deepEqual(Object.keys(presetFor('glm-5-3-flash').efforts), ['low', 'high', 'max'])
   assert.equal(presetFor('claude-3-7-sonnet-20250219').family, 'Claude')
   for (const unknown of ['gpt-image-2', 'gpt-4.1', 'gpt-5-chat-latest', 'codex-auto-review', 'composer-2.5', 'claude-3-5-haiku', 'deepseek-ai/DeepSeek-V4-Flash', 'nemotron-3-super-free']) {
     assert.equal(presetFor(unknown), null, unknown)

@@ -1,6 +1,6 @@
 {
   "name": "dsh-desktop-ui-reasoning-effort",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "DSH plugin: configure per-model reasoning effort levels for custom pi-ai providers in the Models settings page, with presets for GPT, Claude, Grok, GLM and MiMo models.",
   "keywords": [
     "dsh",

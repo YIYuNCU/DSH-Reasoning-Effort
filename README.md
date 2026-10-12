@@ -91,7 +91,7 @@ node "%USERPROFILE%\.dsh\profiles\desktop\node_modules\dsh-desktop-ui-reasoning-
 |---|---|
 | GPT | gpt-5：Minimal–High<br>gpt-5.1：Off–High<br>gpt-5.2 ～ 5.5：Off–XHigh<br>gpt-5.6、gpt-6：Off–Max（gpt-6-astra 没有 Off）<br>`-pro` 系列：Medium–XHigh<br>o1 / o3 / o4、gpt-oss：Low–High |
 | Claude | 4.5：Off–High<br>4.6：Off–High，外加 Max<br>4.7、4.8、Sonnet 5：Off–Max<br>Opus 5 及以上：Low–Max |
-| Grok | 4.3：Off–High<br>4.5：Low–High<br>4.6 及以上：Low–XHigh<br>grok-3-mini：Low / High |
+| Grok | 4.1 / 4.2：Low–Medium–High；4.1/4.2 的 Fast、Reasoning、Mini 变体：Low / High<br>4.3：Off–High<br>4.5：Low–High<br>4.6 及以上：Low–XHigh<br>grok-3-mini：Low / High |
 | GLM | 4.5 ～ 5.1：Off–High<br>5.2：Off / High / Max<br>5.3 及以上：Low / High / Max |
 | MiMo | v2.5 及以上：Off–High |
 
