@@ -1,7 +1,7 @@
 {
   "name": "dsh-desktop-ui-reasoning-effort",
-  "version": "0.1.2",
-  "description": "DSH plugin: configure per-model reasoning effort levels for custom pi-ai providers in the Models settings page, with presets for GPT, Claude, Grok, GLM and MiMo models.",
+  "version": "0.2.1",
+  "description": "DSH 0.3.0+ plugin: one-click reasoning-effort presets for pi-ai models in the Models settings page, covering GPT, Claude, Gemini, Grok, GLM, Kimi, MiniMax and MiMo models.",
   "keywords": [
     "dsh",
     "dsh-plugin",
@@ -47,8 +47,11 @@
       "platform": "web"
     }
   },
+  "engines": {
+    "dsh": "^0.3.0-rc.3"
+  },
   "peerDependencies": {
-    "@deepseek-ai/dsh": "^0.2.0-rc.2"
+    "@deepseek-ai/dsh": "^0.3.0-rc.3"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/dsh": {
