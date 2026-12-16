@@ -219,6 +219,46 @@ await test('recommendFor fits presets to the provider protocol', () => {
   assert.equal(recommendFor('composer-2.5', 'anthropic-messages'), null)
 })
 
+await test('Qwen presets follow the Alibaba Cloud Model Studio effort tables', () => {
+  // Qwen4 maps minimal/low -> low, medium/high -> high, xhigh/max -> xhigh,
+  // and none turns thinking off. Only the merged tiers are offered.
+  for (const id of ['qwen4-max', 'qwen4-35b-a3b', 'Qwen/Qwen4-Max', 'qwen4.1-max']) {
+    const qwen = presetFor(id)
+    assert.equal(qwen.family, 'Qwen', id)
+    assert.deepEqual(qwen.efforts, { off: 'none', low: 'low', high: 'high', xhigh: 'xhigh' }, id)
+    assert.equal(qwen.adaptive, false, id)
+  }
+  // Qwen3.8 and qwen3.6-flash: minimal/low -> low, medium -> medium,
+  // high/xhigh/max -> xhigh, none -> Off.
+  for (const id of ['qwen3.8-max', 'qwen3.8-max-0902', 'qwen3.8-flash', 'qwen3.8-27b', 'qwen3.8-omni-flash', 'qwen3.6-flash', 'qwen3.6-flash-2026-04-16', 'qwen3-8-max', 'alibaba/qwen3.8-max-prime']) {
+    const qwen = presetFor(id)
+    assert.equal(qwen.family, 'Qwen', id)
+    assert.deepEqual(qwen.efforts, { off: 'none', low: 'low', medium: 'medium', xhigh: 'xhigh' }, id)
+  }
+  // The 2.4T open model is documented as thinking-only.
+  assert.deepEqual(presetFor('qwen3.8-2.4t-a95b').efforts, { low: 'low', medium: 'medium', xhigh: 'xhigh' })
+  // These older entries only have the five-level shape from the installed
+  // pi-ai Token Plan catalogs; the Bailian docs do not list an effort table.
+  for (const id of ['qwen3.7-max', 'qwen3.7-plus', 'qwen3.7-max-2026-05-20', 'qwen3.7-plus-2026-05-26', 'qwen3.6-plus', 'qwen3.6-plus-2026-04-02', 'qwen-3-7-max']) {
+    assert.deepEqual(presetFor(id).efforts, { off: null, minimal: 'minimal', low: 'low', medium: 'medium', high: 'high' }, id)
+  }
+  // Generations without a documented effort scale stay with the native editor.
+  for (const id of ['qwen3.7-flash', 'qwen3.5-plus', 'qwen3-max', 'qwen-plus', 'qwen-flash', 'qwen3-vl-plus', 'qwen3-coder-plus']) {
+    assert.equal(presetFor(id), null, id)
+  }
+  // Qwen presets are offered only on the OpenAI-compatible endpoints whose
+  // reasoning_effort tables the Bailian docs describe.
+  for (const api of ['openai-completions', 'openai-responses']) {
+    assert.deepEqual(recommendFor('qwen4-max', api).efforts, { off: 'none', low: 'low', high: 'high', xhigh: 'xhigh' }, api)
+    assert.deepEqual(recommendFor('qwen3.8-max', api).efforts, { off: 'none', low: 'low', medium: 'medium', xhigh: 'xhigh' }, api)
+  }
+  for (const api of ['anthropic-messages', 'google-generative-ai', 'bedrock-converse-stream']) {
+    assert.equal(recommendFor('qwen4-max', api), null, api)
+  }
+  assert.deepEqual(recommendFor('qwen/qwen3.8-flash', 'openai-responses').efforts, { off: 'none', low: 'low', medium: 'medium', xhigh: 'xhigh' })
+  assert.deepEqual(recommendFor('alibaba/qwen4-max', 'openai-completions').efforts, { off: 'none', low: 'low', high: 'high', xhigh: 'xhigh' })
+})
+
 await test('proxy and vendor id variants resolve to the standard model', () => {
   const same = [
     ['gpt-5.6-terra-openai-compact', 'gpt-5.6-terra'],

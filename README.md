@@ -2,9 +2,9 @@
 
 从 DSH **0.3.0** 起，「设置 → 模型」已经原生支持逐模型配置推理等级：展开某个模型行的 **模型选项 → 推理等级**，就能增删档位、填写 API 参数值。DSH 内置模型的思考强度也已经自动可用，不再需要补一个编辑器。
 
-这个插件做的是原生编辑器没有的事：**按模型名给出推荐预设，一键套用**。它认识 GPT、Claude、Gemini（含 Gemma 4、Deep Research）、Grok、GLM、Kimi、MiniMax、MiMo 等常见模型，按 pi-ai 1.9.0 的内置模型目录补上推荐档位（含 API 参数值，以及 Anthropic 协议下的自适应思考），并按接口协议过滤出该协议能接受的档位。
+这个插件做的是原生编辑器没有的事：**按模型名给出推荐预设，一键套用**。它认识 GPT、Claude、Gemini（含 Gemma 4、Deep Research）、Grok、GLM、Kimi、MiniMax、MiMo、Qwen（阿里云百炼）等常见模型，按 pi-ai 1.9.0 的内置模型目录（Qwen 按阿里云百炼的 `reasoning_effort` 文档）补上推荐档位（含 API 参数值，以及 Anthropic 协议下的自适应思考），并按接口协议过滤出该协议能接受的档位。
 
-> **兼容范围**：插件 **0.2.0** 起要求 DSH **^0.3.0-rc.3**（0.3.0 正式版和 0.3.x 都可以）。0.2.x 上的旧版面板已移除；需要旧行为请留在插件 0.1.x。**0.2.1** 补齐了新版 Gemini、GPT、Claude 以及 MiniMax、Kimi 的预设（Grok、GLM 也按 1.9.0 目录核对过）。
+> **兼容范围**：插件 **0.2.0** 起要求 DSH **^0.3.0-rc.3**（0.3.0 正式版和 0.3.x 都可以）。0.2.x 上的旧版面板已移除；需要旧行为请留在插件 0.1.x。**0.2.1** 补齐了新版 Gemini、GPT、Claude 以及 MiniMax、Kimi 的预设（Grok、GLM 也按 1.9.0 目录核对过）；**0.2.2** 补上 Qwen（阿里云百炼）的思考强度预设。
 
 ## 目录
 
@@ -36,7 +36,7 @@
 
 用 DSH 自带的命令行安装，`dsh.cmd` 在 DSH 安装目录的 `resources\runtime\cli\bin\` 下。
 
-**从 npm 安装**（等 0.2.1 发布后）：
+**从 npm 安装**：
 
 ```bat
 dsh.cmd plugin --profile desktop add dsh-desktop-ui-reasoning-effort
@@ -75,9 +75,11 @@ dsh.cmd plugin --profile desktop add link:<克隆下来的目录>
 <a id="presets"></a>
 ## 推荐预设
 
-预设跟 DSH 0.3.0 内置的 pi-ai 1.9.0 第一方模型目录保持一致（OpenAI、Anthropic、Google、MiniMax、Moonshot、xAI、Z.AI、Xiaomi，以及对应的 CN / Vertex / coding 入口）。模型名带 `-thinking`、`-openai-compact`、日期后缀，或者带 `openai/`、`anthropic/`、`google/`、`MiniMax/`、`moonshotai/` 这类前缀时，也能认出来。比目录更新的版本，按同系列最新一档处理。
+预设大体跟 DSH 0.3.0 内置的 pi-ai 1.9.0 第一方模型目录保持一致（OpenAI、Anthropic、Google、MiniMax、Moonshot、xAI、Z.AI、Xiaomi，以及对应的 CN / Vertex / coding 入口）；Qwen 按阿里云百炼文档补充，并参考 pi-ai 的 Qwen Token Plan 目录。模型名带 `-thinking`、`-openai-compact`、日期后缀，或者带 `openai/`、`anthropic/`、`google/`、`MiniMax/`、`moonshotai/`、`qwen/`、`alibaba/` 这类前缀时，也能认出来。比目录更新的版本，按同系列最新一档处理。
 
 `gpt-6.3-astra` 尚未收录在本地 pi-ai 1.9.0 目录中，但 OpenAI 已于 2026-12-11 发布它（[模型页](https://developers.openai.com/api/docs/models/gpt-6.3-astra)、[发布说明](https://openai.com/index/introducing-gpt-6-3-astra/)）；[Vercel 的模型说明](https://vercel.com/i/build-with-gpt-6-3-astra)与 [LLMTR 网关文档](https://llmtr.com/docs/en/gateway/openai-gpt-6-3/)都确认它只有 `low / medium / high / xhigh / max` 五档，不接受 `none` / `minimal`。插件按 6.2 astra 形状推断出的 **Low–Max** 与官方一致。其余不在本地目录中的新版本仍按同系列最新形状推断，实际是否支持以服务商为准。
+
+Qwen 的档位来自阿里云百炼的 [OpenAI 兼容 Chat Completions 文档](https://help.aliyun.com/zh/model-studio/qwen-api-via-openai-chat-completions)和 [OpenAI Responses 文档](https://help.aliyun.com/zh/model-studio/qwen-api-via-openai-responses)中的 `reasoning_effort` / `reasoning.effort` 表。百炼会把多个发送值归并成较少的实际档位，插件直接推荐归并后的档位：Qwen4 的 `minimal / low → Low`、`medium / high → High`、`xhigh / max → XHigh`；Qwen3.8 系列与 `qwen3.6-flash` 为 `minimal / low → Low`、`medium → Medium`、`high / xhigh / max → XHigh`。`none` 作为 Off 发送。`qwen3.8-2.4t-a95b` 在百炼[深度思考文档](https://help.aliyun.com/zh/model-studio/deep-thinking)里是仅思考模式，所以不含 Off。`qwen3.7-max`、`qwen3.7-plus`、`qwen3.6-plus` 的档位沿用 pi-ai 1.9.0 Token Plan 目录（百炼文档没有列出它们的 effort 映射）。
 
 | 系列 | 档位 |
 |---|---|
@@ -89,6 +91,7 @@ dsh.cmd plugin --profile desktop add link:<克隆下来的目录>
 | Kimi | kimi-k2.6 及更早：Off–High（含 Minimal）<br>kimi-k2.7-code（含 highspeed）：Minimal–High（无 Off）<br>kimi-k3、kimi-k3.1-pro、kimi-k3.1-pro-highspeed：Low / High / Max<br>编码计划别名 k3*：同 K3 档位；kimi-for-coding：Low / High / Max；kimi-for-coding-highspeed：Minimal–High |
 | MiniMax | MiniMax-M2.7 / M3：Off–High（含 Minimal）<br>MiniMax-M3.1-Flash、MiniMax-M4：Low / Medium / High / XHigh / Max<br>MiniMax-M3.1-Flash 与 M4 在 Anthropic Messages 协议下开启自适应思考 |
 | MiMo | v2.5：Off–High<br>v2.6 及以上：Off / High |
+| Qwen（阿里云百炼） | qwen4-max、qwen4-35b-a3b：Off / Low / High / XHigh（Off 发送 `none`）<br>qwen3.8-max（含 `-0902` 快照）、qwen3.8-flash、qwen3.8-27b、qwen3.8-omni-flash、qwen3.6-flash：Off / Low / Medium / XHigh（Off 发送 `none`）<br>qwen3.8-2.4t-a95b：Low / Medium / XHigh（仅思考）<br>qwen3.7-max / plus、qwen3.6-plus：Off–High（含 Minimal，沿用 Token Plan 目录） |
 
 几点说明：
 
@@ -96,13 +99,15 @@ dsh.cmd plugin --profile desktop add link:<克隆下来的目录>
 - Claude 的预设不含 Minimal，因为 Anthropic 自己没有这一档；pi-ai 会把 Minimal 映射到 Low。
 - 接口协议是 Anthropic Messages 时，Claude 新模型和 MiniMax M3.1 / M4 的预设会同时开启 **自适应思考**（`compat.forceAdaptiveThinking`），做法和 DSH 内置目录一致；其它协议不会写这个字段。
 - 接口协议是 `google-generative-ai`（Gemini）时，DSH 只接受 Minimal / Low / Medium / High / XHigh 这五档，而且每个值必须等于档位名。插件会给这类路由去掉 Off / Max，并把 Gemma 的 `MINIMAL` / `HIGH` 改写为 `minimal` / `high`；其它协议仍按目录原值发送。
-- 预设按各系列的**第一方目录**给出。中转站或聚合目录可能只开放其中的子集（比如把 MiniMax-M4 接到 OpenAI 协议的网关）；与推荐不一致的现有配置会显示「当前自定义」，点「套用」前请确认网关支持这些档位。
+- Qwen 预设只在 `openai-completions` 和 `openai-responses` 路由上显示，对应百炼文档里有 `reasoning_effort` / `reasoning.effort` 表的 OpenAI 兼容接口。百炼的 Anthropic 兼容接口另有 `output_config.effort`，但 pi-ai 的 Anthropic 路径只有在开启自适应思考时才发送 effort，而百炼的 Anthropic 接口不接受 `adaptive` 思考类型，所以这里不提供预设，避免给出不生效的档位。
+- Qwen3.5 及更早、`qwen-plus` / `qwen-flash` / `qwen-max` 等只有思考开关（`enable_thinking`）或 `thinking_budget`，百炼文档没有给出 `reasoning_effort` 档位，因此不提供预设。
+- 预设大多按各系列的**第一方目录**给出，Qwen 按百炼文档。中转站或聚合目录可能只开放其中的子集（比如把 MiniMax-M4 接到 OpenAI 协议的网关）；与推荐不一致的现有配置会显示「当前自定义」，点「套用」前请确认网关支持这些档位。
 - 图像模型、gpt-4 系列、非思考版本，以及认不出的模型，都不提供预设；这些模型请在原生编辑器里按需配置。
 
 <a id="troubleshooting"></a>
 ## 常见问题
 
-**编辑卡片里没有「思考强度预设」。** 先确认 DSH 是 0.3.0-rc.3 或更新的 0.3.x，插件版本是 0.2.1 且在插件列表里已启用。面板只出现在 pi-ai 服务商（自定义 API、内置目录里的第三方服务商、以独立 provider row 声明的 pi-ai 路由）的编辑卡片里；DeepSeek 官方服务商不走这一页，也不会显示。卡片里保存的模型全都认不出（或还没有模型）时，面板会直接隐藏。
+**编辑卡片里没有「思考强度预设」。** 先确认 DSH 是 0.3.0-rc.3 或更新的 0.3.x，插件版本是 0.2.2 且在插件列表里已启用。面板只出现在 pi-ai 服务商（自定义 API、内置目录里的第三方服务商、以独立 provider row 声明的 pi-ai 路由）的编辑卡片里；DeepSeek 官方服务商不走这一页，也不会显示。卡片里保存的模型全都认不出（或还没有模型）时，面板会直接隐藏。
 
 **面板列出的模型不全。** 只列名字能识别出系列的模型；普通自定义模型请用原生的「推理等级」配置。另外，面板只列已经保存的模型：先在卡片里添加并 **应用**，重新打开后才会出现。
 
@@ -155,8 +160,8 @@ test/            离线测试，附带 pi-ai 1.9.0 目录快照
 - **保存时机**：改动先按模型 id 暂存，连同当时的值快照（`base`）。用户点了编辑器 `editorActions` 里的 `primaryButton`，并且编辑器在 30 秒内关闭时，才调用 `commitReasoning(settingsNs, settingsPath, pending)`；点「取消」或其它按钮会清掉 armed 标记，暂存丢弃。
 - **提交前核对**：`commitChanges` 每次都重新 `describe` 取最新 revision 和最新模型列表，用 `settlePending` 丢掉已不存在、已经符合、或在暂存后被原生编辑改过的条目；这样编辑器的「应用」先写完模型列表，插件只补仍然需要写的推荐档位。冲突时重试，成功后 `acceptView` 更新镜像。
 - **原生编辑**：插件不渲染原生推理等级控件，也不读编辑器草稿；面板里的模型列表来自 `configForms.describe()` 的镜像，所以草稿里的改动要应用后才会反映。
-- **预设来源**：`test/fixtures/pi-ai-1.9.0-reasoning.json` 从 `@earendil-works/pi-ai` 1.9.0 的 `dist/providers/data/{openai,anthropic,google,google-vertex,google-ai-ultra,minimax,minimax-cn,moonshotai,moonshotai-cn,kimi-coding,xai,zai,zai-coding-cn,xiaomi}.json` 提取（只取 `type: "chat"`，共 145 条）。对 reasoning 模型，按 pi-ai 的 `getSupportedThinkingLevels` 规则从 `thinkingLevelMap` 得到档位和线上值：`xhigh`/`max` 只有显式映射才可选，显式 `null` 表示不支持，缺省的 `off` 记为 `null`（不发送参数）。
-- **协议适配**：`presetFor(id)` 返回目录里的原始推荐；`recommendFor(id, api)` 再按 DSH 0.3.0 的协议规则收窄：只有 `anthropic-messages` 打开 `adaptive`，`google-generative-ai` 只保留 `minimal, low, medium, high, xhigh` 且把发送值改写为档位名。面板和暂存逻辑都用后者。
+- **预设来源**：`test/fixtures/pi-ai-1.9.0-reasoning.json` 从 `@earendil-works/pi-ai` 1.9.0 的 `dist/providers/data/{openai,anthropic,google,google-vertex,google-ai-ultra,minimax,minimax-cn,moonshotai,moonshotai-cn,kimi-coding,xai,zai,zai-coding-cn,xiaomi}.json` 提取（只取 `type: "chat"`，共 145 条）。对 reasoning 模型，按 pi-ai 的 `getSupportedThinkingLevels` 规则从 `thinkingLevelMap` 得到档位和线上值：`xhigh`/`max` 只有显式映射才可选，显式 `null` 表示不支持，缺省的 `off` 记为 `null`（不发送参数）。Qwen 的档位来自阿里云百炼 Chat Completions / Responses 文档的 `reasoning_effort` 表（2026-12 查阅）：Qwen4 为 `off=none, low, high, xhigh`，Qwen3.8 系列和 `qwen3.6-flash` 为 `off=none, low, medium, xhigh`（`qwen3.8-2.4t-a95b` 是仅思考，不含 Off）；`qwen3.7-max/plus`、`qwen3.6-plus` 沿用 pi-ai Qwen Token Plan 目录的五档。Qwen3.5 及更早、`qwen-plus/flash/max` 没有文档化的 effort 档位，返回 `null`。
+- **协议适配**：`presetFor(id)` 返回目录里的原始推荐；`recommendFor(id, api)` 再按 DSH 0.3.0 的协议规则收窄：只有 `anthropic-messages` 打开 `adaptive`，`google-generative-ai` 只保留 `minimal, low, medium, high, xhigh` 且把发送值改写为档位名；Qwen 只在 `openai-completions` / `openai-responses` 上返回推荐。面板和暂存逻辑都用后者。
 
 ### 测试
 
@@ -169,6 +174,7 @@ node test/client.test.mjs
 - 每个 `require` 都在平台种子表里；
 - 插槽注册的形状（key、locale、注入）；
 - 预设和 pi-ai 1.9.0 目录逐条一致（14 个服务商目录、145 条），以及 1.9.0 新增/变更的档位；
+- Qwen 按百炼文档的档位表断言（含归并档位、Token Plan 旧档位、Qwen3.5 等不提供预设、协议限制）；
 - Gemini 协议的档位过滤 / 发送值改写、MiniMax 自适应标记等协议适配；
 - 模型名变体和新版本号能正确识别；
 - `settlePending` 会跳过后改、已符合和已删除的模型；
