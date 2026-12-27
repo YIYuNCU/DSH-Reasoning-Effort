@@ -3,9 +3,9 @@
  * unpacks the bundle, then the tests check
  *   1. every require() is a platform baseline module;
  *   2. the slot registration shape;
- *   3. presets against the pi-ai 1.9.0 catalog snapshot and real proxy ids
+ *   3. presets against the pi-ai 1.11.0 catalog snapshot and real proxy ids
  *      (GPT, Claude, Google, Grok, GLM, Kimi, MiniMax and MiMo), plus the
- *      per-protocol fit DSH 0.3.0 applies;
+ *      per-protocol fit DSH 0.4.0-rc.1 applies;
  *   4. the settings ops, staged-entry resolution and the conflict-retrying commit;
  *   5. the preset panel's rendering and stage callbacks;
  *   6. the DOM helpers that find the provider card and place the panel.
@@ -16,7 +16,8 @@ import fs from 'node:fs'
 import assert from 'node:assert/strict'
 
 const clientSrc = fs.readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
-const catalog = JSON.parse(fs.readFileSync(new URL('./fixtures/pi-ai-1.9.0-reasoning.json', import.meta.url), 'utf8'))
+const manifest = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+const catalog = JSON.parse(fs.readFileSync(new URL('./fixtures/pi-ai-1.11.0-reasoning.json', import.meta.url), 'utf8'))
 
 const BASELINE = new Set([
   'react',
@@ -64,7 +65,10 @@ assert.equal(record.id, 'dsh-desktop-ui-reasoning-effort', 'module id is the pac
 const mod = record.factory(requireStub)
 const {
   LEVELS, normalizeModelId, presetFor, recommendFor, effortsEqual, classify, settlePending,
-  computeOps, commitChanges, ReasoningPanel, ProviderCardReasoning, placeHost, scopeOf,
+  computeOps, commitChanges, recommendedPending, commitRecommended,
+  ReasoningPanel, AddProviderReasoningPanel, AddProviderMarker, ProviderCardSlot,
+  AddProviderReasoning, addContextOf, catalogAddTarget, customAddTarget, addTargetAtClick,
+  ProviderCardReasoning, placeHost, scopeOf,
 } = mod.__test
 
 /** Every element in a rendered tree. */
@@ -94,7 +98,7 @@ await test('requires only baseline modules', () => {
 
 await test('module face and slot registration', () => {
   assert.equal(mod.name, 'dsh-desktop-ui-reasoning-effort')
-  assert.deepEqual(mod.inject, ['slots', 'locale', 'remote', 'remote.settings', 'configForms'])
+  assert.deepEqual(mod.inject, ['slots', 'locale', 'remote', 'remote:settings', 'configForms'])
   const registrations = []
   const locales = []
   let ensured = 0
@@ -114,19 +118,38 @@ await test('module face and slot registration', () => {
   assert.equal(ensured, 1)
   assert.deepEqual(locales.map((entry) => entry.ns), ['desktopUiReasoningEffort'])
   assert.deepEqual(Object.keys(locales[0].dict.zh).sort(), Object.keys(locales[0].dict.en).sort(), 'zh/en have the same keys')
-  assert.equal(registrations.length, 1)
-  const [{ name, entry }] = registrations
-  assert.equal(name, 'settings.models.provider-card')
-  assert.equal(entry.spec.name, 'settings.models.provider-card')
-  assert.equal(entry.spec.key, 'llm-pi-ai')
-  assert.equal(entry.spec.locale, 'desktopUiReasoningEffort')
-  const injected = entry.spec.inject()
+  assert.equal(registrations.length, 2)
+  const providerCard = registrations.find(({ name }) => name === 'settings.models.provider-card')
+  const footer = registrations.find(({ name }) => name === 'settings.models.footer')
+  assert.ok(providerCard)
+  assert.ok(footer)
+  assert.equal(providerCard.entry.spec.name, 'settings.models.provider-card')
+  assert.equal(providerCard.entry.spec.key, 'llm-pi-ai')
+  assert.equal(providerCard.entry.spec.locale, 'desktopUiReasoningEffort')
+  assert.equal(providerCard.entry.Component, ProviderCardSlot)
+  assert.equal(footer.entry.spec.name, 'settings.models.footer')
+  assert.equal(footer.entry.spec.id, 'dsh-desktop-ui-reasoning-effort:add')
+  assert.equal(footer.entry.spec.key, undefined)
+  assert.equal(footer.entry.spec.locale, 'desktopUiReasoningEffort')
+  assert.equal(footer.entry.Component, AddProviderReasoning)
+  const injected = providerCard.entry.spec.inject()
   assert.equal(typeof injected.commitReasoning, 'function')
+  assert.equal(typeof injected.commitRecommended, 'function')
   assert.equal(injected.settingsSource.getSnapshot().status, 'idle')
-  assert.equal(entry.Component, ProviderCardReasoning)
+  const footerInjected = footer.entry.spec.inject()
+  assert.equal(typeof footerInjected.commitRecommended, 'function')
+  assert.equal(footerInjected.settingsSource.getSnapshot().status, 'idle')
 })
 
-await test('presets match the pi-ai 1.9.0 catalog', () => {
+await test('package targets DSH 0.4.0-rc.1', () => {
+  assert.equal(manifest.version, '0.4.0')
+  assert.equal(manifest.engines.dsh, '^0.4.0-rc.1')
+  assert.equal(manifest.peerDependencies['@deepseek-ai/dsh'], '^0.4.0-rc.1')
+  assert.match(manifest.description, /0\.4\.0\+/)
+  assert.match(manifest.description, /pi-ai 1\.11\.0/)
+})
+
+await test('presets match the pi-ai 1.11.0 catalog', () => {
   for (const [provider, id, efforts] of catalog) {
     let expected = efforts === false ? null : { ...efforts }
     // Anthropic's effort scale has no "minimal" (pi-ai maps it to "low").
@@ -136,7 +159,7 @@ await test('presets match the pi-ai 1.9.0 catalog', () => {
   }
 })
 
-await test('preset families, adaptive flag and 1.9.0 catalog changes', () => {
+await test('preset families, adaptive flag and 1.11.0 catalog changes', () => {
   assert.equal(presetFor('claude-opus-4-7').adaptive, true)
   assert.equal(presetFor('claude-sonnet-4-5').adaptive, false)
   assert.equal(presetFor('gpt-5.5').family, 'GPT')
@@ -183,10 +206,24 @@ await test('preset families, adaptive flag and 1.9.0 catalog changes', () => {
   assert.deepEqual(presetFor('kimi-k3.1-pro').efforts, { low: 'low', high: 'high', max: 'max' })
   assert.deepEqual(presetFor('kimi-for-coding-highspeed').efforts, { minimal: 'minimal', low: 'low', medium: 'medium', high: 'high' })
   assert.deepEqual(presetFor('k3-256k').efforts, { low: 'low', high: 'high', max: 'max' })
-  // Newer GPT and Claude entries from the same 1.9.0 catalog stay covered.
+  // Earlier GPT and Claude entries from the catalog stay covered.
   assert.equal(presetFor('gpt-6.2-sol').family, 'GPT')
   assert.equal(presetFor('claude-fable-5-2').family, 'Claude')
   assert.equal(presetFor('claude-fable-5-2').adaptive, true)
+  // 1.11.0 adds Gemini Helium, GPT-6.3 Astra, Claude Opus/Sonnet 5.6 and
+  // MiniMax's M4-Highspeed / DeepSeek-Flash entries; gemini-flash-latest loses
+  // Minimal while gemini-flash-lite-latest keeps it.
+  assert.deepEqual(presetFor('gemini-helium').efforts, { minimal: 'minimal', low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh' })
+  assert.deepEqual(presetFor('gemini-flash-latest').efforts, { low: 'low', medium: 'medium', high: 'high' })
+  assert.deepEqual(presetFor('gemini-flash-lite-latest').efforts, { minimal: 'minimal', low: 'low', medium: 'medium', high: 'high' })
+  assert.deepEqual(presetFor('gpt-6.3-astra-healthcare').efforts, { low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'max' })
+  assert.equal(presetFor('gpt-6-luna-healthcare').efforts.off, 'none')
+  assert.equal(presetFor('claude-opus-5-6').adaptive, true)
+  assert.equal(presetFor('claude-sonnet-5-6').family, 'Claude')
+  assert.equal(presetFor('MiniMax-M4-Highspeed').adaptive, true)
+  assert.deepEqual(presetFor('MiniMax-M4-Highspeed').efforts, { low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'max' })
+  assert.deepEqual(presetFor('DeepSeek-Flash').efforts, { low: 'low', high: 'high', max: 'max' })
+  assert.equal(presetFor('DeepSeek-Flash').adaptive, true)
 })
 
 await test('recommendFor fits presets to the provider protocol', () => {
@@ -206,6 +243,8 @@ await test('recommendFor fits presets to the provider protocol', () => {
   assert.deepEqual(recommendFor('gemini-2.5-pro', 'google-generative-ai').efforts, { minimal: 'minimal', low: 'low', medium: 'medium', high: 'high' })
   assert.deepEqual(recommendFor('gemini-4-hydrogen', 'google-generative-ai').efforts, { low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh' })
   assert.deepEqual(recommendFor('gemma-4-31b-it', 'google-generative-ai').efforts, { minimal: 'minimal', high: 'high' })
+  assert.deepEqual(recommendFor('gemini-helium', 'google-generative-ai').efforts, { minimal: 'minimal', low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh' })
+  assert.deepEqual(recommendFor('gemini-flash-latest', 'google-generative-ai').efforts, { low: 'low', medium: 'medium', high: 'high' })
 
   // Other protocols keep the catalog's wire values (Gemma's uppercase ones here).
   assert.deepEqual(recommendFor('gemini-2.5-pro', 'anthropic-messages').efforts, { off: null, minimal: 'minimal', low: 'low', medium: 'medium', high: 'high' })
@@ -216,6 +255,8 @@ await test('recommendFor fits presets to the provider protocol', () => {
   assert.equal(recommendFor('MiniMax-M4', 'anthropic-messages').adaptive, true)
   assert.equal(recommendFor('MiniMax-M4', 'openai-responses').adaptive, false)
   assert.equal(recommendFor('claude-fable-5-2', 'openai-completions').adaptive, false)
+  assert.equal(recommendFor('DeepSeek-Flash', 'anthropic-messages').adaptive, true)
+  assert.equal(recommendFor('DeepSeek-Flash', 'openai-responses').adaptive, false)
   assert.equal(recommendFor('composer-2.5', 'anthropic-messages'), null)
 })
 
@@ -274,7 +315,9 @@ await test('proxy and vendor id variants resolve to the standard model', () => {
     ['x-ai/grok-4.7', 'grok-4.7'],
     ['google/gemini-4-neon', 'gemini-4-neon'],
     ['Google/gemini-3.1-pro-preview-customtools', 'gemini-3.1-pro-preview-customtools'],
+    ['Google/gemini-helium-preview', 'gemini-helium'],
     ['MiniMax/MiniMax-M4', 'minimax-m4'],
+    ['MiniMax/DeepSeek-Flash', 'deepseek-flash'],
     ['moonshotai/Kimi-K3', 'kimi-k3'],
     ['moonshotai/Kimi-K3.1-Pro', 'kimi-k3.1-pro'],
     ['gpt-4o-2024-08-06', 'gpt-4o'],
@@ -284,8 +327,8 @@ await test('proxy and vendor id variants resolve to the standard model', () => {
   }
   // Newer versions than the catalog fall into their family's latest shape.
   assert.deepEqual(Object.keys(presetFor('gpt-6.1').efforts), ['off', 'low', 'medium', 'high', 'xhigh', 'max'])
-  // gpt-6.3-astra postdates the installed 1.9.0 catalog. OpenAI's docs (2026-12-11)
-  // list low/medium/high/xhigh/max and no none/minimal, matching the 6.2 astra shape.
+  // pi-ai 1.11.0 catalogues gpt-6.3-astra with low/medium/high/xhigh/max and
+  // no none/minimal, matching the 6.2 astra shape.
   const gpt63Astra = presetFor('gpt-6.3-astra')
   assert.equal(gpt63Astra.family, 'GPT')
   assert.deepEqual(gpt63Astra.efforts, { low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'max' })
@@ -748,6 +791,214 @@ await test('card renders only an anchor until its editor opens', () => {
   // A card without a usable settings address renders nothing.
   const invalid = ProviderCardReasoning({ t, provider: { settingsNs: '', settingsPath: [] }, settingsSource: source, commitReasoning: async () => ({}) })
   assert.equal(invalid, null)
+})
+
+await test('add-provider opt-in renders a checkbox and respects read-only', () => {
+  const toggles = []
+  const tree = AddProviderReasoningPanel({
+    t,
+    checked: false,
+    disabled: false,
+    onToggle: (value) => toggles.push(value),
+  })
+  const checkbox = walk(tree).find((node) => node.type === 'input')
+  assert.equal(checkbox.props.type, 'checkbox')
+  assert.equal(checkbox.props.checked, false)
+  assert.ok(textOf(tree).includes('add.title'))
+  assert.ok(textOf(tree).includes('add.hint'))
+  checkbox.props.onChange({ target: { checked: true } })
+  assert.deepEqual(toggles, [true])
+
+  const readOnly = AddProviderReasoningPanel({ t, checked: true, disabled: true, onToggle: () => {} })
+  const disabled = walk(readOnly).find((node) => node.type === 'input')
+  assert.equal(disabled.props.checked, true)
+  assert.equal(disabled.props.disabled, true)
+  assert.ok(textOf(readOnly).includes('hint.readOnly'))
+})
+
+await test('provider-card slot marks unconfigured catalog drafts for the add flow', () => {
+  const draft = ProviderCardSlot({
+    configured: false,
+    provider: { settingsNs: 'llm-pi-ai', settingsPath: ['providers', 'anthropic'] },
+  })
+  assert.equal(draft.type, AddProviderMarker)
+  const marker = AddProviderMarker(draft.props)
+  assert.equal(marker.type, 'span')
+  assert.equal(marker.props.hidden, true)
+  assert.deepEqual(JSON.parse(marker.props['data-dre-add']), {
+    settingsNs: 'llm-pi-ai',
+    settingsPath: ['providers', 'anthropic'],
+  })
+
+  const configured = ProviderCardSlot({
+    configured: true,
+    provider: { settingsNs: 'llm-pi-ai', settingsPath: ['providers', 'anthropic'] },
+  })
+  assert.equal(configured.type, ProviderCardReasoning)
+})
+
+await test('add-provider DOM helpers resolve catalog and custom drafts', () => {
+  const marker = {
+    dataset: { dreAdd: JSON.stringify({ settingsNs: 'llm-pi-ai', settingsPath: ['providers', 'anthropic'] }) },
+  }
+  const catalogEditor = { classList: new Set(['jrmgQW_editor']) }
+  const catalogPanel = {
+    hidden: false,
+    querySelectorAll: () => [catalogEditor],
+    querySelector: (selector) => (selector === '[data-dre-add]' ? marker : null),
+  }
+  const routeInput = { value: 'acme-gateway' }
+  const customEditor = {
+    classList: new Set(['jrmgQW_editor']),
+    querySelector: (selector) => (selector.includes('acme-gateway') ? routeInput : null),
+  }
+  const customPanel = {
+    hidden: false,
+    querySelectorAll: () => [customEditor],
+    querySelector: () => null,
+  }
+  const docWith = (catalogPanels, customPanels) => ({
+    querySelectorAll: (selector) => (selector.includes('-catalog-panel') ? catalogPanels : customPanels),
+  })
+
+  assert.equal(catalogAddTarget({ ...catalogPanel, querySelector: () => null }), null)
+  const catalog = addContextOf(docWith([catalogPanel], [customPanel]))
+  assert.equal(catalog.kind, 'catalog')
+  assert.equal(catalog.editor, catalogEditor)
+  assert.equal(catalog.settingsNs, 'llm-pi-ai')
+  assert.deepEqual(catalog.settingsPath, ['providers', 'anthropic'])
+  assert.equal(addTargetAtClick(catalog), catalog)
+
+  const custom = addContextOf(docWith([{ ...catalogPanel, hidden: true }], [customPanel]))
+  assert.equal(custom.kind, 'custom')
+  assert.equal(custom.editor, customEditor)
+  assert.equal(custom.settingsNs, 'llm-pi-ai')
+  assert.deepEqual(custom.settingsPath, ['providers', 'acme-gateway'])
+  routeInput.value = 'acme-gateway-2'
+  assert.deepEqual(addTargetAtClick(custom).settingsPath, ['providers', 'acme-gateway-2'])
+  assert.equal(addContextOf(docWith([], [])), null)
+})
+
+await test('recommendedPending targets only dirty recognized models', () => {
+  const opusEfforts = { ...presetFor('claude-opus-4-7').efforts }
+  const pending = recommendedPending([
+    { id: 'gpt-6.2-astra' },
+    { id: 'claude-opus-4-7', reasoningEfforts: opusEfforts, compat: { forceAdaptiveThinking: true } },
+    { id: 'composer-2.5' },
+  ], 'anthropic-messages')
+  assert.deepEqual(Object.keys(pending), ['gpt-6.2-astra'])
+  assert.deepEqual(pending['gpt-6.2-astra'].next, { low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'max' })
+  assert.equal(pending['gpt-6.2-astra'].adaptive, false)
+})
+
+await test('commitRecommended writes presets for a newly added custom provider', async () => {
+  const path = ['providers', 'acme']
+  const calls = []
+  const accepted = []
+  const remote = {
+    settings: {
+      describe: async () => ({
+        ok: true,
+        value: {
+          writable: true,
+          namespaces: [{
+            ns: 'llm-pi-ai',
+            revision: 7,
+            user: { providers: { acme: { api: 'anthropic-messages', models: [{ id: 'claude-opus-4-7' }, { id: 'gpt-6.2-astra' }, { id: 'composer-2.5' }] } } },
+            value: { providers: { acme: { api: 'anthropic-messages', models: [{ id: 'claude-opus-4-7' }, { id: 'gpt-6.2-astra' }, { id: 'composer-2.5' }] } } },
+          }],
+        },
+      }),
+      mutate: async (ns, ops, expected) => {
+        calls.push({ ns, ops, expected })
+        return { ok: true, value: { ns, revision: expected + 1 } }
+      },
+    },
+  }
+  const result = await commitRecommended(remote, { acceptView: (view) => accepted.push(view) }, 'llm-pi-ai', path)
+  assert.deepEqual(result, { ok: true, count: 2 })
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].expected, 7)
+  assert.deepEqual(calls[0].ops, [
+    { op: 'set', path: ['providers', 'acme', 'models', '0', 'reasoningEfforts'], value: { off: null, low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'max' } },
+    { op: 'set', path: ['providers', 'acme', 'models', '0', 'compat', 'forceAdaptiveThinking'], value: true },
+    { op: 'set', path: ['providers', 'acme', 'models', '1', 'reasoningEfforts'], value: { low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'max' } },
+  ])
+  assert.deepEqual(accepted, [{ ns: 'llm-pi-ai', revision: 8 }])
+})
+
+await test('commitRecommended uses base-layer catalog models and retries a conflict', async () => {
+  const calls = []
+  let revision = 11
+  const remote = {
+    settings: {
+      describe: async () => ({
+        ok: true,
+        value: {
+          writable: true,
+          namespaces: [{
+            ns: 'llm-pi-ai',
+            revision,
+            user: {},
+            value: { providers: { anthropic: { apiKeyEnv: 'ANTHROPIC_API_KEY' } } },
+            base: { providers: { anthropic: { api: 'anthropic-messages', models: [{ id: 'claude-opus-4-7' }, { id: 'composer-2.5' }] } } },
+          }],
+        },
+      }),
+      mutate: async (ns, ops, expected) => {
+        calls.push({ ops, expected })
+        if (calls.length === 1) {
+          revision = 12
+          return { ok: false, error: { code: 'settings/conflict', message: 'changed' } }
+        }
+        return { ok: true, value: { ns, revision: expected + 1 } }
+      },
+    },
+  }
+  const result = await commitRecommended(remote, undefined, 'llm-pi-ai', ['providers', 'anthropic'])
+  assert.deepEqual(result, { ok: true, count: 1 })
+  assert.deepEqual(calls.map((call) => call.expected), [11, 12])
+  assert.deepEqual(calls[1].ops, [{
+    op: 'set',
+    path: ['providers', 'anthropic', 'models'],
+    value: [
+      {
+        id: 'claude-opus-4-7',
+        reasoningEfforts: { off: null, low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'max' },
+        compat: { forceAdaptiveThinking: true },
+      },
+      { id: 'composer-2.5' },
+    ],
+  }])
+})
+
+await test('commitRecommended skips already matching providers without mutating', async () => {
+  let mutated = 0
+  const efforts = { ...presetFor('claude-opus-4-7').efforts }
+  const model = { id: 'claude-opus-4-7', reasoningEfforts: efforts, compat: { forceAdaptiveThinking: true } }
+  const remote = {
+    settings: {
+      describe: async () => ({
+        ok: true,
+        value: {
+          writable: true,
+          namespaces: [{
+            ns: 'llm-pi-ai',
+            revision: 2,
+            user: { providers: { anthropic: { api: 'anthropic-messages', models: [model] } } },
+            value: { providers: { anthropic: { api: 'anthropic-messages', models: [model] } } },
+          }],
+        },
+      }),
+      mutate: async () => {
+        mutated += 1
+        return { ok: true, value: {} }
+      },
+    },
+  }
+  const result = await commitRecommended(remote, undefined, 'llm-pi-ai', ['providers', 'anthropic'])
+  assert.deepEqual(result, { ok: true, count: 0 })
+  assert.equal(mutated, 0)
 })
 
 console.log(`\n${passed} tests passed`)
